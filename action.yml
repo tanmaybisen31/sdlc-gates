@@ -1,0 +1,114 @@
+name: Specification gate
+description: >-
+  The Stage 1 deterministic gate. Checks whether a spec is complete and
+  testable enough to design from. Never judges whether a requirement is right.
+
+inputs:
+  spec:
+    description: Path to the spec file, relative to the repository root.
+    required: true
+  ticket-dir:
+    description: >-
+      The ticket folder for this change. Enables check 9 when it holds a
+      ui-references/ folder, and lets check 8 verify the request files have
+      not been edited since intake ran.
+    required: false
+    default: ""
+  severity-mode:
+    description: >-
+      enforce (blockers fail the build) or warn (everything is reported as a
+      warning). Use warn while piloting a new rule.
+    required: false
+    default: enforce
+  report-path:
+    description: Where to write the machine-readable report.
+    required: false
+    default: spec-gate-report.json
+  python-version:
+    required: false
+    default: "3.12"
+
+outputs:
+  verdict:
+    description: PASS or FAIL
+    value: ${{ steps.gate.outputs.verdict }}
+  blockers:
+    description: Number of blocking findings.
+    value: ${{ steps.gate.outputs.blockers }}
+  majors:
+    description: Number of warnings.
+    value: ${{ steps.gate.outputs.majors }}
+  report:
+    description: Path to the JSON report.
+    value: ${{ inputs.report-path }}
+
+runs:
+  using: composite
+  steps:
+    - name: Set up Python
+      uses: actions/setup-python@v5
+      with:
+        python-version: ${{ inputs.python-version }}
+
+    - name: Install the gate's one dependency
+      shell: bash
+      run: python -m pip install --quiet --disable-pip-version-check "pyyaml>=6,<7"
+
+    # Checks 3 and 8 compare against the last approved version, which is a git
+    # tag. actions/checkout takes depth 1 and no tags by default, so this step
+    # fails loudly rather than letting those two checks be skipped in silence.
+    - name: Resolve the approved baseline
+      id: baseline
+      shell: bash
+      run: |
+        set -uo pipefail
+        out="$(python "$GITHUB_ACTION_PATH/platform/gates/baseline.py" \
+                 --spec "${{ inputs.spec }}" --json 2>&1)" || {
+          echo "::error title=Cannot resolve the approved baseline::$out"
+          echo "$out"
+          exit 1
+        }
+        echo "$out"
+        path="$(python -c 'import json,sys; print(json.load(sys.stdin).get("path") or "")' <<<"$out")"
+        reason="$(python -c 'import json,sys; print(json.load(sys.stdin)["reason"])' <<<"$out")"
+        echo "path=$path" >> "$GITHUB_OUTPUT"
+        if [ -z "$path" ]; then
+          echo "::notice title=No approved baseline::$reason"
+        fi
+
+    - name: Run the specification gate
+      id: gate
+      shell: bash
+      run: |
+        set -uo pipefail
+        args=(--spec "${{ inputs.spec }}"
+              --rules "$GITHUB_ACTION_PATH/platform/gates/rules.yaml"
+              --json "${{ inputs.report-path }}"
+              --severity-mode "${{ inputs.severity-mode }}")
+        [ -n "${{ steps.baseline.outputs.path }}" ] && \
+          args+=(--baseline "${{ steps.baseline.outputs.path }}")
+        [ -n "${{ inputs.ticket-dir }}" ] && args+=(--ticket-dir "${{ inputs.ticket-dir }}")
+
+        python "$GITHUB_ACTION_PATH/platform/gates/check_spec.py" "${args[@]}"
+        status=$?
+
+        python - "${{ inputs.report-path }}" >> "$GITHUB_OUTPUT" <<'PY'
+        import json, sys
+        d = json.load(open(sys.argv[1]))
+        print(f"verdict={d['verdict']}")
+        print(f"blockers={d['counts']['blockers']}")
+        print(f"majors={d['counts']['majors']}")
+        PY
+
+        python "$GITHUB_ACTION_PATH/platform/gates/summarise.py" \
+          "${{ inputs.report-path }}" >> "$GITHUB_STEP_SUMMARY"
+
+        exit $status
+
+    - name: Keep the report with the pull request
+      if: always()
+      uses: actions/upload-artifact@v4
+      with:
+        name: spec-gate-report
+        path: ${{ inputs.report-path }}
+        if-no-files-found: warn

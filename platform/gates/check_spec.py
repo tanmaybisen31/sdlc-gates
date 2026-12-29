@@ -18,6 +18,7 @@ Exit: 0 pass (warnings allowed) · 1 a blocker failed · 2 bad input
 from __future__ import annotations
 
 import argparse
+import hashlib
 import re
 import sys
 from dataclasses import dataclass, field
@@ -635,6 +636,58 @@ def check_version_and_changelog(doc, baseline, rules, ctx):
                                "identical to the approved version",
                                f"take {rid} out of the row",
                                line=line, section=heading, requirement=rid))
+
+    out.extend(_ticket_folder_untouched(ctx))
+    return out
+
+
+def _ticket_folder_untouched(ctx) -> list[Finding]:
+    """The deck's fourth condition on check 8: approved ticket folders are untouched.
+
+    intake.py records a sha256 per source file in ticket.yaml precisely so this
+    can be proved rather than assumed. A request file edited after approval
+    would otherwise change what the spec was derived from with no trace.
+    """
+    ticket_dir: Path | None = ctx.get("ticket_dir")
+    if ticket_dir is None:
+        return []
+    manifest = ticket_dir / "ticket.yaml"
+    if not manifest.is_file():
+        return []   # no intake has run here; nothing to verify against
+
+    try:
+        data = yaml.safe_load(manifest.read_text()) or {}
+    except yaml.YAMLError as exc:
+        return [Finding("check-8-version", 8, "Version and change log", BLOCKER,
+                        f"{manifest.name} is not valid YAML ({exc})",
+                        "re-run intake to rebuild it")]
+
+    out = []
+    recorded = {s["path"]: s for s in data.get("sources", []) if "path" in s}
+
+    for rel, entry in sorted(recorded.items()):
+        f = ticket_dir / rel
+        if not f.is_file():
+            out.append(Finding("check-8-version", 8, "Version and change log", BLOCKER,
+                               f"request file '{rel}' is recorded in "
+                               f"{manifest.name} but is no longer there",
+                               "put it back; approved ticket folders are never "
+                               "edited, and a new change gets a new ticket folder"))
+            continue
+        digest = hashlib.sha256(f.read_bytes()).hexdigest()
+        if digest != entry.get("sha256"):
+            out.append(Finding("check-8-version", 8, "Version and change log", BLOCKER,
+                               f"request file '{rel}' has changed since intake ran",
+                               "a request file is never edited in place; add a new "
+                               "ticket folder for the new material and re-run intake"))
+
+    on_disk = {p.relative_to(ticket_dir).as_posix()
+               for p in ticket_dir.rglob("*")
+               if p.is_file() and ".intake" not in p.parts and p.name != "ticket.yaml"}
+    for rel in sorted(on_disk - set(recorded)):
+        out.append(Finding("check-8-version", 8, "Version and change log", BLOCKER,
+                           f"'{rel}' was added to the ticket folder after intake ran",
+                           "re-run intake so it is read and recorded, or move it out"))
     return out
 
 
@@ -771,6 +824,7 @@ def main(argv=None) -> int:
 
     ctx: dict = {}
     if args.ticket_dir:
+        ctx["ticket_dir"] = args.ticket_dir
         folder = args.ticket_dir / rules["ui_references"]["folder"]
         if folder.is_dir():
             ctx["ui_folder"] = folder

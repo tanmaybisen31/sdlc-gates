@@ -1,0 +1,81 @@
+name: self-test
+
+# The platform repo checks itself. If the gate's own tests do not pass, no
+# team should be pinning this version.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    name: unit tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install dependencies
+        run: |
+          python -m pip install --quiet --disable-pip-version-check \
+            "pyyaml>=6,<7" "pymupdf>=1.24,<2" "python-docx>=1.1,<2" "pillow>=10,<12"
+      - name: Run the suite
+        run: python -m unittest discover -s tests -p "test_*.py" -v
+
+  dogfood:
+    name: the gate runs itself
+    runs-on: ubuntu-latest
+    steps:
+      # fetch-depth: 0 is required, not decorative. Checks 3 and 8 compare
+      # against the last approved version, which is a git tag; the default
+      # shallow checkout has none, and baseline.py refuses rather than letting
+      # those two checks be skipped in silence.
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+
+      - name: A good spec passes
+        id: good
+        uses: ./
+        with:
+          spec: tests/fixtures/pass/demo-applications-spec.md
+          report-path: good-report.json
+
+      - name: ...and says so
+        run: |
+          test "${{ steps.good.outputs.verdict }}" = "PASS"
+          test "${{ steps.good.outputs.blockers }}" = "0"
+
+      # A gate that cannot fail is not a gate. This proves the failing path
+      # end to end, and the step only passes when the gate refused.
+      - name: A bad spec is refused
+        id: bad
+        continue-on-error: true
+        uses: ./
+        with:
+          spec: tests/fixtures/fail/check-04-testable.md
+          report-path: bad-report.json
+
+      - name: ...and the gate really did fail
+        run: |
+          if [ "${{ steps.bad.outcome }}" != "failure" ]; then
+            echo "::error title=The gate did not refuse a spec it should have::" \
+                 "check-04-testable.md has a requirement with no acceptance" \
+                 "criterion and the gate passed it."
+            exit 1
+          fi
+          python - <<'PY'
+          import json
+          d = json.load(open("bad-report.json"))
+          assert d["verdict"] == "FAIL", d["verdict"]
+          four = next(c for c in d["checks"] if c["number"] == 4)
+          assert four["status"] == "fail", four
+          print("the gate refused it, for the right reason")
+          PY

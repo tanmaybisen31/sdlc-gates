@@ -229,6 +229,53 @@ class UiReferences(unittest.TestCase):
         self.assertEqual(nine["status"], "not_applicable")
 
 
+class TicketFolderUntouched(unittest.TestCase):
+    """Check 8's fourth condition: an approved ticket folder is never edited.
+
+    intake.py records a sha256 per request file so this is provable rather
+    than a convention nobody can audit.
+    """
+
+    def setUp(self):
+        import shutil
+        self.tmp = Path(tempfile.mkdtemp())
+        self.ticket = self.tmp / "DEMO-142"
+        shutil.copytree(FIX / "intake-sample" / "DEMO-142", self.ticket)
+        (self.ticket / "roster-numbers.xlsx").unlink()   # intake refuses it
+        subprocess.run([sys.executable, "-I",
+                        str(ROOT / "platform" / "gates" / "intake.py"),
+                        str(self.ticket), "--feature", "applications",
+                        "--kind", "change"], capture_output=True, check=True)
+        self.addCleanup(shutil.rmtree, self.tmp, ignore_errors=True)
+
+    def _eight(self):
+        _, data = run(PASS, ticket_dir=self.ticket)
+        return next(c for c in data["checks"] if c["number"] == 8)
+
+    def test_an_untouched_folder_passes(self):
+        self.assertEqual(self._eight()["status"], "pass", self._eight()["findings"])
+
+    def test_an_edited_request_file_is_caught(self):
+        (self.ticket / "email-from-ops.txt").write_text("rewritten after approval")
+        f = self._eight()["findings"]
+        self.assertTrue(any("has changed since intake ran" in x["finding"] for x in f))
+
+    def test_a_deleted_request_file_is_caught(self):
+        (self.ticket / "meeting-notes.pdf").unlink()
+        f = self._eight()["findings"]
+        self.assertTrue(any("no longer there" in x["finding"] for x in f))
+
+    def test_a_file_added_after_intake_is_caught(self):
+        (self.ticket / "late-addition.md").write_text("one more thing")
+        f = self._eight()["findings"]
+        self.assertTrue(any("added to the ticket folder after intake" in x["finding"]
+                            for x in f))
+
+    def test_no_manifest_means_nothing_to_verify_rather_than_a_failure(self):
+        (self.ticket / "ticket.yaml").unlink()
+        self.assertEqual(self._eight()["status"], "pass")
+
+
 class Determinism(unittest.TestCase):
     """Gate rule 1: same input, same rule version, same verdict. Every time."""
 
