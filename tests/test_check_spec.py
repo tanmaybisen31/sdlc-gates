@@ -229,6 +229,47 @@ class UiReferences(unittest.TestCase):
         self.assertEqual(nine["status"], "not_applicable")
 
 
+class ApprovedAndUnchanged(unittest.TestCase):
+    """The normal steady state: most specs in a repo are approved and untouched.
+
+    Gating every spec on every change means comparing an approved spec with
+    its own tag. Complaining that it has not moved on would make main
+    permanently red, which is how a gate gets switched off.
+    """
+
+    BASE = FIX / "baseline" / "demo-applications-spec.md"
+
+    def test_a_spec_identical_to_its_approved_tag_is_silent(self):
+        proc, data = run(self.BASE, baseline=self.BASE)
+        eight = next(c for c in data["checks"] if c["number"] == 8)
+        self.assertEqual(eight["status"], "pass", eight["findings"])
+        self.assertEqual(proc.returncode, 0)
+
+    def test_but_an_edited_approved_version_is_still_caught(self):
+        """Editing an approved spec without raising the version is the real
+        failure this check exists for, and it must survive the fix above."""
+        with tempfile.TemporaryDirectory() as d:
+            edited = Path(d) / "demo-applications-spec.md"
+            edited.write_text(self.BASE.read_text().replace(
+                "then all three are shown with the newest at the top.",
+                "then all three are shown, newest last."))
+            _, data = run(edited, baseline=self.BASE)
+            eight = next(c for c in data["checks"] if c["number"] == 8)
+            self.assertEqual(eight["status"], "fail")
+            msgs = " ".join(f["finding"] for f in eight["findings"])
+            self.assertIn("changed since it was approved", msgs)
+            self.assertIn("DMO-001", msgs)
+
+    def test_a_version_below_the_approved_one_is_caught(self):
+        with tempfile.TemporaryDirectory() as d:
+            older = Path(d) / "demo-applications-spec.md"
+            older.write_text(PASS.read_text().replace("version: 1.1", "version: 0.9"))
+            _, data = run(older, baseline=self.BASE)
+            eight = next(c for c in data["checks"] if c["number"] == 8)
+            msgs = " ".join(f["finding"] for f in eight["findings"])
+            self.assertIn("below the approved", msgs)
+
+
 class TicketFolderUntouched(unittest.TestCase):
     """Check 8's fourth condition: an approved ticket folder is never edited.
 

@@ -76,3 +76,19 @@ on every push:
 A rule the owner can walk past is not a rule. `enforce_admins` is now true on
 both repos, so platform changes go through a pull request and wait for CI like
 everything else.
+
+## The change-log row is read as a list of IDs, not a range
+
+Check 8 compares the requirement IDs named in a change-log row against the
+IDs a diff actually finds changed. It reads the row with a plain pattern, so
+`DMO-001 to DMO-005 created` is understood as naming two IDs — `DMO-001` and
+`DMO-005` — and not the five the author meant.
+
+For a first version this does not bite, because a spec identical to its
+approved tag skips the comparison entirely. It would bite on a later row
+written as a range.
+
+Either teach the check to expand `X to Y`, or require rows to list IDs
+individually and say so in the template. The second is less clever and
+probably better: a change log that names every ID is easier to read as well
+as easier to check.
