@@ -24,6 +24,14 @@ inputs:
     description: Where to write the machine-readable report.
     required: false
     default: spec-gate-report.json
+  artifact-name:
+    description: >-
+      Name for the uploaded report. Leave empty and it is derived from
+      report-path, so gating two specs in one job does not collide. Artifact
+      names must be unique within a workflow run, and a collision is a hard
+      error that loses the second report.
+    required: false
+    default: ""
   python-version:
     required: false
     default: "3.12"
@@ -105,10 +113,27 @@ runs:
 
         exit $status
 
+    # Rule 5: the machine-readable report is kept with the pull request.
+    # Artifact names must be unique within a run, so derive one from the
+    # report path rather than using a fixed name that collides the second
+    # time the gate runs in the same job.
+    - name: Name the artifact
+      id: naming
+      if: always()
+      shell: bash
+      run: |
+        name="${{ inputs.artifact-name }}"
+        if [ -z "$name" ]; then
+          stem="$(basename "${{ inputs.report-path }}")"
+          name="spec-gate-${stem%.json}"
+        fi
+        echo "name=$name" >> "$GITHUB_OUTPUT"
+
     - name: Keep the report with the pull request
       if: always()
       uses: actions/upload-artifact@v4
       with:
-        name: spec-gate-report
+        name: ${{ steps.naming.outputs.name }}
         path: ${{ inputs.report-path }}
-        if-no-files-found: warn
+        if-no-files-found: error
+        overwrite: true

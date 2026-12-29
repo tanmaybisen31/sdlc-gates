@@ -11,6 +11,7 @@ on:
 
 permissions:
   contents: read
+  actions: read     # to read back the artifacts this run produced
 
 jobs:
   tests:
@@ -79,3 +80,19 @@ jobs:
           assert four["status"] == "fail", four
           print("the gate refused it, for the right reason")
           PY
+
+      # Rule 5 says the report is kept as evidence. Running the gate twice in
+      # one job used to upload both under the same artifact name, and the
+      # second lost a 409 while the job stayed green. Assert both survived.
+      - name: Both reports were kept
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          names="$(gh api "repos/${{ github.repository }}/actions/runs/${{ github.run_id }}/artifacts" \
+                     --jq '[.artifacts[].name] | sort | join(",")')"
+          echo "artifacts: $names"
+          test "$names" = "spec-gate-bad-report,spec-gate-good-report" || {
+            echo "::error title=A gate report was not kept::expected both reports," \
+                 "got: $names"
+            exit 1
+          }
