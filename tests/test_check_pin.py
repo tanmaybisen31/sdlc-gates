@@ -46,7 +46,7 @@ class Agreement(unittest.TestCase):
     def test_matching_versions_pass(self):
         r = run("--pin-file", write(), "--actual", "v0.1.0")
         self.assertEqual(r.returncode, 0, r.stderr)
-        self.assertIn("agree on v0.1.0", r.stdout)
+        self.assertIn("agree on v0.1.0", r.stderr)
 
     def test_a_full_ref_is_normalised(self):
         r = run("--pin-file", write(), "--actual", "refs/tags/v0.1.0")
@@ -78,6 +78,14 @@ class LocalPath(unittest.TestCase):
         self.assertEqual(r.returncode, 0)
         self.assertIn("Skipping", r.stderr)
         self.assertNotIn("agree on", r.stdout)
+
+    def test_stdout_holds_only_key_value_lines(self):
+        """stdout is redirected into $GITHUB_OUTPUT, which rejects anything
+        that is not key=value - and rejects the whole file, not just the line."""
+        r = run("--pin-file", write(), "--actual", "v0.1.0", "--github-output")
+        for line in r.stdout.splitlines():
+            if line.strip():
+                self.assertRegex(line, r"^[a-z_]+=", f"not a key=value line: {line!r}")
 
 
 class SettingsForTheCaller(unittest.TestCase):

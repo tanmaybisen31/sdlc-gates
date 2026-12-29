@@ -101,7 +101,13 @@ def main(argv=None) -> int:
             file=sys.stderr)
         return 1
 
-    print(f"check_pin: {args.pin_file} and the workflow agree on {pinned}")
+    # stderr, not stdout. With --github-output the caller redirects stdout
+    # into $GITHUB_OUTPUT, which accepts key=value lines and nothing else. A
+    # friendly sentence in there makes GitHub reject the whole file with
+    # "Invalid format", which failed the step for a reason that had nothing
+    # to do with the spec.
+    print(f"check_pin: {args.pin_file} and the workflow agree on {pinned}",
+          file=sys.stderr)
     return 0
 
 
