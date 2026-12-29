@@ -1,0 +1,25 @@
+# Owned by the team lead. The platform never edits this file.
+# POC note: one person holds every role, because this is a single-account demo.
+# In production these are distinct people and "nobody approves their own work"
+# is enforced by branch protection, not by this file.
+
+team: demo
+
+people:
+  ba:         [tanmaybisen31]
+  lead-ba:    [tanmaybisen31]
+  tech-lead:  [tanmaybisen31]
+  architect:  [tanmaybisen31]
+  developer:  [tanmaybisen31]
+  qa:         [tanmaybisen31]
+
+can-run:
+  spec-commands:   [ba]
+  design-commands: [tech-lead, architect]
+  code-commands:   [developer]
+
+can-approve:
+  specs:           [ba, lead-ba]
+  design:          [tech-lead, architect]
+  breaking-change: [architect]
+  code:            [tech-lead, architect]

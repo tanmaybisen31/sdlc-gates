@@ -1,0 +1,7 @@
+# The team project repo is cloned in here and versioned separately.
+sdlc-demo-projects/
+
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
