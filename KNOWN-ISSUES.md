@@ -50,3 +50,29 @@ loud and the BA can convert the file or say it is not needed.
 
 Adding OCR (`tesseract`) or a spreadsheet reader (`openpyxl`) is small, separate
 work. Do it when a BA actually hits it, not before.
+
+## Branch protection differs between the two repos, on purpose
+
+The **project** repo has the full set: the gate as a required check, one
+approving review, CODEOWNERS, no self-approval, and it applies to admins. That
+is the posture a team should run.
+
+The **platform** repo requires green CI and forbids rewriting history, and
+that also applies to admins — but it does **not** require a review. With one
+person holding every role, a review requirement is a deadlock rather than a
+control: nobody can approve their own work, so nothing would ever merge.
+
+The consequence is honest and worth stating: platform changes currently land
+without a second pair of eyes. Turn the review requirement on the moment there
+is a second maintainer, which is a one-line API call.
+
+A related trap found while setting this up. Leaving `enforce_admins: false`
+made the required checks bypassable by the repo owner, and git says so plainly
+on every push:
+
+    remote: Bypassed rule violations for refs/heads/main:
+    remote: - 2 of 2 required status checks are expected.
+
+A rule the owner can walk past is not a rule. `enforce_admins` is now true on
+both repos, so platform changes go through a pull request and wait for CI like
+everything else.
