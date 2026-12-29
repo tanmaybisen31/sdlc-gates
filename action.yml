@@ -77,9 +77,14 @@ runs:
       if: inputs.pin-file != ''
       shell: bash
       run: |
+        # github.action_ref is the documented way to learn which ref the
+        # caller pinned. The GITHUB_ACTION_REF environment variable is not
+        # reliably set inside a composite action's run steps - it came through
+        # empty, and the check skipped itself without anyone noticing.
+        ref="${{ github.action_ref }}"
         python "$GITHUB_ACTION_PATH/platform/gates/check_pin.py" \
           --pin-file "${{ inputs.pin-file }}" \
-          --actual "${GITHUB_ACTION_REF:-}" \
+          --actual "$ref" \
           --github-output >> "$GITHUB_OUTPUT"
 
     - name: Settle the severity mode
