@@ -11,7 +11,9 @@ inputs:
     description: >-
       The ticket folder for this change. Enables check 9 when it holds a
       ui-references/ folder, and lets check 8 verify the request files have
-      not been edited since intake ran.
+      not been edited since intake ran. Leave empty and it is derived from
+      the spec's newest ticket, using the layout the design mandates:
+      <project>/requirements/<ticket>/ beside <project>/specs/.
     required: false
     default: ""
   pin-file:
@@ -94,6 +96,37 @@ runs:
           --actual "$ref" \
           --github-output >> "$GITHUB_OUTPUT"
 
+    # The design fixes the layout: specs/ and requirements/ are siblings
+    # inside the project, and the spec's frontmatter lists its tickets. So the
+    # ticket folder is derivable rather than something every caller restates.
+    - name: Find the ticket folder
+      id: ticket
+      shell: bash
+      run: |
+        given="${{ inputs.ticket-dir }}"
+        if [ -n "$given" ]; then
+          echo "dir=$given" >> "$GITHUB_OUTPUT"
+          echo "ticket folder (given): $given"
+        else
+          python - "${{ inputs.spec }}" >> "$GITHUB_OUTPUT" <<'PY'
+        import re, sys
+        from pathlib import Path
+        spec = Path(sys.argv[1])
+        m = re.match(r"^---\n(.*?)\n---\n", spec.read_text(), re.S)
+        found = ""
+        if m:
+            tm = re.search(r"^tickets:\s*\[(.*?)\]", m.group(1), re.M)
+            if tm:
+                tickets = [t.strip().strip("\"'") for t in tm.group(1).split(",") if t.strip()]
+                if tickets:
+                    cand = spec.parent.parent / "requirements" / tickets[-1]
+                    if cand.is_dir():
+                        found = cand.as_posix()
+        print(f"dir={found}")
+        PY
+          echo "ticket folder (derived): $(grep '^dir=' "$GITHUB_OUTPUT" | tail -1 | cut -d= -f2-)"
+        fi
+
     - name: Settle the severity mode
       id: mode
       shell: bash
@@ -142,7 +175,7 @@ runs:
               --severity-mode "${{ steps.mode.outputs.value }}")
         [ -n "${{ steps.baseline.outputs.path }}" ] && \
           args+=(--baseline "${{ steps.baseline.outputs.path }}")
-        [ -n "${{ inputs.ticket-dir }}" ] && args+=(--ticket-dir "${{ inputs.ticket-dir }}")
+        [ -n "${{ steps.ticket.outputs.dir }}" ] && args+=(--ticket-dir "${{ steps.ticket.outputs.dir }}")
 
         python "$GITHUB_ACTION_PATH/platform/gates/check_spec.py" "${args[@]}"
         status=$?
