@@ -14,12 +14,19 @@ inputs:
       not been edited since intake ran.
     required: false
     default: ""
+  pin-file:
+    description: >-
+      The team's sdlc-gates.yaml. When given, the action checks that the
+      version recorded there is the version that actually ran, and takes
+      severity-mode from it unless overridden below.
+    required: false
+    default: ""
   severity-mode:
     description: >-
       enforce (blockers fail the build) or warn (everything is reported as a
-      warning). Use warn while piloting a new rule.
+      warning). Leave empty to take it from pin-file; defaults to enforce.
     required: false
-    default: enforce
+    default: ""
   report-path:
     description: Where to write the machine-readable report.
     required: false
@@ -62,6 +69,34 @@ runs:
       shell: bash
       run: python -m pip install --quiet --disable-pip-version-check "pyyaml>=6,<7"
 
+    # Two places record which version of the checks a team uses: their
+    # sdlc-gates.yaml and the workflow's `uses:` line. If they drift, the
+    # documented answer is the wrong one, and that is what gets read later.
+    - name: The pinned version is the version that ran
+      id: pin
+      if: inputs.pin-file != ''
+      shell: bash
+      run: |
+        python "$GITHUB_ACTION_PATH/platform/gates/check_pin.py" \
+          --pin-file "${{ inputs.pin-file }}" \
+          --actual "${GITHUB_ACTION_REF:-}" \
+          --github-output >> "$GITHUB_OUTPUT"
+
+    - name: Settle the severity mode
+      id: mode
+      shell: bash
+      run: |
+        mode="${{ inputs.severity-mode }}"
+        [ -z "$mode" ] && mode="${{ steps.pin.outputs.severity_mode }}"
+        [ -z "$mode" ] && mode="enforce"
+        case "$mode" in
+          enforce|warn) ;;
+          *) echo "::error title=Bad severity-mode::'$mode' is not enforce or warn"
+             exit 1 ;;
+        esac
+        echo "value=$mode" >> "$GITHUB_OUTPUT"
+        echo "severity mode: $mode"
+
     # Checks 3 and 8 compare against the last approved version, which is a git
     # tag. actions/checkout takes depth 1 and no tags by default, so this step
     # fails loudly rather than letting those two checks be skipped in silence.
@@ -92,7 +127,7 @@ runs:
         args=(--spec "${{ inputs.spec }}"
               --rules "$GITHUB_ACTION_PATH/platform/gates/rules.yaml"
               --json "${{ inputs.report-path }}"
-              --severity-mode "${{ inputs.severity-mode }}")
+              --severity-mode "${{ steps.mode.outputs.value }}")
         [ -n "${{ steps.baseline.outputs.path }}" ] && \
           args+=(--baseline "${{ steps.baseline.outputs.path }}")
         [ -n "${{ inputs.ticket-dir }}" ] && args+=(--ticket-dir "${{ inputs.ticket-dir }}")
