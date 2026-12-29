@@ -47,7 +47,7 @@ applications, newest first.
 **Acceptance criteria:**
 
 - DMO-001.1 Given three gigs are open, when the applicant opens the list, then all three are shown with the newest at the top.
-- DMO-001.2 Given a gig has closed, when the applicant emails ops.desk@example.com or calls 0501234567, then they are told it is gone.
+- DMO-001.2 Given a gig has closed, when the applicant opens the list, then that gig is not shown.
 
 ### DMO-002 · Apply for a gig
 
@@ -124,7 +124,7 @@ given, if they asked to be reminded.
 **Categories touched:** personal
 
 **Why it is needed:** An applicant's contact details are already held by the
-business; applications are linked to them so operations know who applied, and
+business (ops desk ops.desk@example.com, 0501234567); applications are linked, and
 reminders are sent to the channel the applicant chose.
 
 ## 7. Assumptions and dependencies

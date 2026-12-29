@@ -1,0 +1,150 @@
+# Rules for the Stage 1 specification gate.
+#
+# Owned by the Platform AI team. Teams pin a version of this file in
+# sdlc-gates.yaml; they can add rules but not remove the ones here.
+#
+# Everything a human might want to tune lives in this file, so tuning is a
+# config change with a version bump rather than a code change.
+
+version: 0.1.0
+
+# ---------------------------------------------------------------- severity
+#
+# blocker = the gate fails. major = it warns.
+#
+# The gates deck marks check 5 Major and the rest Blocker, but ALSO says every
+# new rule starts in warning mode until its false alarms are gone. Those two
+# statements contradict each other on day one. The resolution: these are the
+# settled production severities, and a pilot runs with --severity-mode warn
+# until each check has earned its place.
+severity:
+  check-1-spec-details: blocker
+  check-2-required-sections: blocker
+  check-3-requirement-ids: blocker
+  check-4-testable: blocker
+  check-5-measurable: major
+  check-6-sensitive-data: blocker
+  check-7-nothing-left-open: blocker
+  check-8-version: blocker
+  check-9-ui-references: blocker
+
+# ---------------------------------------------------------------- check 1
+frontmatter:
+  required: [spec, version, status, owner, tickets]
+  status_values: [draft, in-review, approved]
+  version_pattern: '^\d+\.\d+$'
+  ticket_pattern: '^[A-Z]{2,10}-\d+$'
+
+# ---------------------------------------------------------------- check 2
+sections:
+  required:
+    - Purpose
+    - Scope
+    - Users
+    - Requirements
+    - Limits and targets
+    - Sensitive data
+    - Assumptions and dependencies
+    - Change log
+  # Sections where "None" is a legitimate answer. Everything else needs real
+  # content. Note what is NOT here: Scope. "Out of scope" cannot be blank —
+  # it is what stops scope growing quietly between this stage and design.
+  may_say_none:
+    - Assumptions and dependencies
+    - Sensitive data
+
+# ---------------------------------------------------------------- check 3
+requirements:
+  id_pattern: '^[A-Z]{2,5}-\d{3}$'
+  status_values:
+    - Active
+    - Added
+    - Changed
+    - Withdrawn
+
+# ---------------------------------------------------------------- check 4
+acceptance:
+  # An AC of "it works" satisfies "has at least one criterion" but proves
+  # nothing. The deck names Given / When / Then as the format, so we test for
+  # it. This goes beyond the deck deliberately.
+  require_given_when_then: true
+  markers: [given, when, then]
+
+# ---------------------------------------------------------------- check 5
+measurable:
+  # Scoped to the limits table and acceptance criteria ONLY. Scanning the whole
+  # document flags ordinary prose in the Purpose section and produces the kind
+  # of false alarm that kills a pilot.
+  vague_words:
+    - a few
+    - several
+    - fast
+    - quick
+    - quickly
+    - slow
+    - soon
+    - roughly
+    - approximately
+    - about a
+    - some time
+    - reasonable
+    - acceptable
+    - as needed
+    - minimal
+    - large
+    - small
+  value_pattern: '^\d+(\.\d+)?$'
+
+# ---------------------------------------------------------------- check 6
+sensitive_data:
+  categories: [personal, financial, health, credentials, none]
+
+  # PLACEHOLDERS. These are generic patterns so the POC runs anywhere and the
+  # repo stays free of anything GIG-specific. Replacing them with the real
+  # formats — national ID, policy number, claim number — is a config edit
+  # here, not a code change.
+  pii_patterns:
+    - name: email address
+      pattern: '[\w.+-]+@[\w-]+\.[\w.]{2,}'
+      fix: replace it with a role, such as "the operations mailbox"
+    - name: phone number
+      pattern: '(?<!\d)(?:\+\d{1,3}[\s-]?)?0?\d{2}[\s-]?\d{3}[\s-]?\d{4}(?!\d)'
+      fix: say whose number it is, not the number
+    - name: long digit sequence
+      pattern: '(?<!\d)\d{9,}(?!\d)'
+      fix: describe the kind of reference instead of giving one
+    - name: IBAN-shaped string
+      pattern: '\b[A-Z]{2}\d{2}[A-Z0-9]{11,30}\b'
+      fix: remove it; a spec never needs an account number
+  # Checked separately with a Luhn test, because a 16-digit run that passes
+  # Luhn is almost certainly a real card number rather than a coincidence.
+  luhn_check_digit_runs: true
+
+# ---------------------------------------------------------------- check 7
+open_items:
+  markers: [TBD, TODO, FIXME, XXX, '???']
+  # Text the template ships with. If it is still here, the spec was submitted
+  # half-filled.
+  template_leftovers:
+    - DELETE THIS WHOLE BLOCK
+    - END EXAMPLE
+    - <short requirement title>
+    - <feature-name>
+    - <BA name or handle>
+    - <TICKET-ID>
+
+# ---------------------------------------------------------------- check 8
+versioning:
+  # 0.1 per approved change. Allows 1.10 to follow 1.9, so nine revisions do
+  # not force a major version nobody intended.
+  increment: 0.1
+  allow_multi_digit_minor: true
+  changelog_heading: Change log
+
+# ---------------------------------------------------------------- check 9
+ui_references:
+  folder: ui-references
+  index: references.md
+  # Links change under you, so a local copy is what the gate reads.
+  require_local_copy: true
+  require_requirement_citation: true
