@@ -1,0 +1,46 @@
+{
+  "$comment": [
+    "Open Claude Code at this folder (the platform clone). The project repo",
+    "is cloned inside it, so the three CLAUDE.md levels - company here, team",
+    "in sdlc-demo-projects/, project in demo-app/ - load in order.",
+    "",
+    "The hook below is a fast feedback loop, NOT a control. It can be turned",
+    "off, so nothing depends on it: the official result is the run in CI,",
+    "which nobody can skip. Anything that must hold is enforced there."
+  ],
+
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Write|Edit|MultiEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"$CLAUDE_PROJECT_DIR/platform/hooks/spec_check_hook.py\"",
+            "timeout": 90
+          }
+        ]
+      }
+    ]
+  },
+
+  "permissions": {
+    "allow": [
+      "Bash(python3 platform/gates/check_spec.py:*)",
+      "Bash(python3 platform/gates/baseline.py:*)",
+      "Bash(python3 platform/gates/intake.py:*)",
+      "Bash(python3 platform/gates/ticket_guard.py:*)",
+      "Bash(python3 platform/gates/summarise.py:*)",
+      "Bash(python3 -m unittest:*)",
+      "Bash(git status:*)",
+      "Bash(git diff:*)",
+      "Bash(git log:*)"
+    ],
+    "deny": [
+      "Read(./**/.env)",
+      "Read(./**/.env.*)",
+      "Read(./**/credentials*)",
+      "Read(./**/*.pem)"
+    ]
+  }
+}
