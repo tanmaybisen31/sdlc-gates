@@ -594,13 +594,36 @@ def check_version_and_changelog(doc, baseline, rules, ctx):
     if base is None:
         return out
 
+    before = {r.id: r.normalised() for r in baseline.requirements}
+    after = {r.id: r.normalised() for r in doc.requirements}
+    changed = {rid for rid in set(before) | set(after)
+               if before.get(rid) != after.get(rid)}
+
+    # A spec sitting at its approved version with nothing changed IS the
+    # approved version. Comparing it with itself and complaining that it has
+    # not moved on is noise, and it is the NORMAL state: most specs in a repo
+    # are approved and untouched. Gating every spec on every change would
+    # otherwise keep main permanently red.
+    if current == base and not changed:
+        out.extend(_ticket_folder_untouched(ctx))
+        return out
+
     expected = (base[0], base[1] + 1)
-    if current <= base:
+    if current == base and changed:
+        ids = ", ".join(sorted(changed))
         out.append(Finding("check-8-version", 8, "Version and change log", BLOCKER,
-                           f"version {doc.frontmatter['version']} is not above the "
+                           f"the spec has changed since it was approved "
+                           f"({ids}) but the version is still "
+                           f"{doc.frontmatter['version']}",
+                           f"raise the version to {expected[0]}.{expected[1]} and "
+                           f"add a change log row; an approved version is never "
+                           f"edited in place",
+                           line=doc.frontmatter_lines.get("version")))
+    elif current < base:
+        out.append(Finding("check-8-version", 8, "Version and change log", BLOCKER,
+                           f"version {doc.frontmatter['version']} is below the "
                            f"approved {baseline.frontmatter['version']}",
-                           f"set the version to "
-                           f"{expected[0]}.{expected[1]}",
+                           f"set the version to {expected[0]}.{expected[1]}",
                            line=doc.frontmatter_lines.get("version")))
     elif current != expected and current[0] == base[0]:
         out.append(Finding("check-8-version", 8, "Version and change log", BLOCKER,
@@ -610,11 +633,6 @@ def check_version_and_changelog(doc, baseline, rules, ctx):
                            line=doc.frontmatter_lines.get("version")))
 
     # The change-log row has to name exactly what a diff finds changed.
-    before = {r.id: r.normalised() for r in baseline.requirements}
-    after = {r.id: r.normalised() for r in doc.requirements}
-    changed = {rid for rid in set(before) | set(after)
-               if before.get(rid) != after.get(rid)}
-
     if current in listed:
         line, cells = listed[current]
         # Scan for THIS spec's requirement prefix only. A plain [A-Z]{2,5}-\d{3}
