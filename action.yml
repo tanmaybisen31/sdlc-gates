@@ -77,11 +77,18 @@ runs:
       if: inputs.pin-file != ''
       shell: bash
       run: |
-        # github.action_ref is the documented way to learn which ref the
-        # caller pinned. The GITHUB_ACTION_REF environment variable is not
-        # reliably set inside a composite action's run steps - it came through
-        # empty, and the check skipped itself without anyone noticing.
+        # Three ways to learn which ref the caller pinned, because the first
+        # two are unreliable inside a composite action's run steps and both
+        # came through empty on a real pinned call, silently skipping this
+        # check. A remote action is checked out at
+        #   .../_actions/<owner>/<repo>/<ref>
+        # so the last path component is the ref, and that is always there.
         ref="${{ github.action_ref }}"
+        [ -z "$ref" ] && ref="${GITHUB_ACTION_REF:-}"
+        if [ -z "$ref" ] && [[ "$GITHUB_ACTION_PATH" == */_actions/* ]]; then
+          ref="$(basename "$GITHUB_ACTION_PATH")"
+        fi
+        echo "resolved action ref: '${ref:-<none: running from a local path>}'"
         python "$GITHUB_ACTION_PATH/platform/gates/check_pin.py" \
           --pin-file "${{ inputs.pin-file }}" \
           --actual "$ref" \
