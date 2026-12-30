@@ -22,14 +22,21 @@ If anything fails, show the findings and stop. Do not open a pull request for
 a spec that will go red in CI — that wastes a review cycle and teaches people
 to ignore the check.
 
-## 2. Branch, commit, push
+## 2. Branch from an up-to-date main, commit, push
 
 ```
-git checkout -b spec/<ticket>
+git fetch origin
+git checkout -b spec/<ticket> origin/main
 git add <spec path> <the ticket folder>
 git commit -m "<feature> v<version> (<ticket>)"
 git push -u origin spec/<ticket>
 ```
+
+Name `origin/main` as the start point. `git checkout -b spec/<ticket>` on its
+own cuts from whatever happens to be checked out, so a spec branch left over
+from a previous ticket, or a stale main, silently carries unrelated commits
+into the pull request and puts someone else's work in front of this reviewer.
+The BA never chose that branch and has no reason to look for it.
 
 Commit under the BA's own sign-in. Stage the spec and the ticket folder by
 path — never `git add -A`.

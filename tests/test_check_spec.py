@@ -370,3 +370,66 @@ class BadInput(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
+
+
+class WrappedAcceptanceCriteria(unittest.TestCase):
+    """A criterion that wraps onto a second line is still one criterion.
+
+    Given / When / Then is long, so markdown wraps it. The parser used to read
+    only the first physical line, so a criterion whose "then" sat on the
+    second line was reported as having no "then" - and the fix it suggested
+    was exactly what the author had already written. Every shipped spec and
+    fixture happened to keep its criteria on one unwrapped line, which is why
+    nothing caught this.
+    """
+
+    def _spec(self, criteria: str) -> Path:
+        text = PASS.read_text()
+        head, sep, _ = text.partition("- DMO-001.1")
+        self.assertTrue(sep, "the passing fixture no longer starts DMO-001.1 here")
+        tail = text[text.index("\n", text.index("- DMO-001.1")):]
+        d = Path(tempfile.mkdtemp())
+        p = d / "demo-applications-spec.md"
+        p.write_text(head + criteria.lstrip("\n") + tail)
+        return p
+
+    def test_a_wrapped_criterion_is_read_whole(self):
+        spec = self._spec(
+            "- DMO-001.1 Given three gigs are open, when the applicant opens\n"
+            "  the list, then all three are shown with the newest at the top.")
+        _, data = run(spec)
+        self.assertNotIn(4, tripped(data),
+                         "check 4 flagged a criterion that is complete, "
+                         "merely wrapped")
+
+    def test_a_wrapped_criterion_still_missing_then_is_caught(self):
+        """The fix must not turn check 4 off."""
+        spec = self._spec(
+            "- DMO-001.1 Given three gigs are open, when the applicant opens\n"
+            "  the list and reads down it carefully to the very bottom.")
+        _, data = run(spec)
+        self.assertIn(4, tripped(data),
+                      "a criterion with no 'then' passed once it wrapped")
+
+    def test_a_vague_word_past_the_wrap_is_still_seen(self):
+        """The same truncation hid vague words from check 5 - the worse
+        direction, because nobody is told anything at all."""
+        spec = self._spec(
+            "- DMO-001.1 Given three gigs are open, when the applicant opens\n"
+            "  the list, then all three are shown quickly.")
+        _, data = run(spec)
+        self.assertIn(5, tripped(data),
+                      "check 5 missed a vague word on a continuation line")
+
+    def test_the_continuation_stops_at_the_next_criterion(self):
+        """Two wrapped criteria must not be welded into one."""
+        spec = self._spec(
+            "- DMO-001.1 Given three gigs are open, when the applicant opens\n"
+            "  the list, then all three are shown with the newest at the top.\n"
+            "- DMO-001.2 Given a gig has closed, when the applicant opens the\n"
+            "  list, then that gig is not shown.")
+        # No baseline: adding a criterion legitimately trips check 8 against
+        # the approved version, and that noise is not what this test is about.
+        _, data = run(spec, baseline=None)
+        self.assertNotIn(4, tripped(data),
+                         "two wrapped criteria were welded into one")

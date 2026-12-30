@@ -173,6 +173,32 @@ class SpecDocument:
                 current.lines.append(self.lines[i])
                 current.content_lines.append(self.lines[i])
 
+    def _ac_text(self, i: int) -> str:
+        """The whole criterion, including the lines it wraps onto.
+
+        A criterion written Given / When / Then is long, so markdown wraps it.
+        AC_RE is anchored to one line, so reading only group(3) silently
+        truncates the text at the first newline: a criterion whose "then" sits
+        on the second line was reported as having no "then", and the suggested
+        fix was the thing the BA had already done. It cuts the other way too -
+        check 5 looks for vague words in the same text, so a vague word past
+        the wrap was never seen at all.
+
+        A continuation is an indented, non-blank line that does not begin
+        another bullet, heading, table row or bold field.
+        """
+        parts = [AC_RE.match(self.lines[i]).group(3).strip()]
+        for j in range(i + 1, len(self.lines)):
+            if self.comment_mask[j]:
+                break
+            nxt = self.lines[j]
+            if not nxt.strip() or not nxt[:1].isspace():
+                break
+            if nxt.lstrip()[:1] in "-*#|" or nxt.lstrip().startswith("**"):
+                break
+            parts.append(nxt.strip())
+        return " ".join(parts)
+
     def _parse_requirements(self) -> None:
         current: Requirement | None = None
         for i, line in enumerate(self.lines):
@@ -196,7 +222,7 @@ class SpecDocument:
             am = AC_RE.match(line)
             if am:
                 current.acs.append((f"{am.group(1)}.{am.group(2)}",
-                                    self.line_no(i), am.group(3)))
+                                    self.line_no(i), self._ac_text(i)))
 
     # -- convenience
 
@@ -207,7 +233,8 @@ class SpecDocument:
                 continue
             m = AC_RE.match(line)
             if m:
-                out.append((f"{m.group(1)}.{m.group(2)}", self.line_no(i), m.group(3)))
+                out.append((f"{m.group(1)}.{m.group(2)}",
+                            self.line_no(i), self._ac_text(i)))
         return out
 
     def table_rows(self, section: str) -> list[tuple[int, list[str]]]:
