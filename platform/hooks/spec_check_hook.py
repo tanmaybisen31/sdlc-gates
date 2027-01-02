@@ -27,10 +27,12 @@ import subprocess
 import sys
 from pathlib import Path
 
-GATES = Path(__file__).resolve().parents[1] / "gates"
-CHECKER = GATES / "check_spec.py"
-BASELINE = GATES / "baseline.py"
-RULES = GATES / "rules.yaml"
+PLATFORM = Path(__file__).resolve().parents[1]
+CORE = PLATFORM / "core"
+STAGE1 = PLATFORM / "stage1_spec"
+CHECKER = STAGE1 / "checks.py"
+BASELINE = CORE / "baseline.py"
+RULES = STAGE1 / "rules.yaml"
 
 # How many findings to show before saying "and N more". A wall of text is
 # ignored; three things to fix is a conversation.

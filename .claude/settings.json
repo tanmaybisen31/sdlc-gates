@@ -26,11 +26,11 @@
 
   "permissions": {
     "allow": [
-      "Bash(python3 platform/gates/check_spec.py:*)",
-      "Bash(python3 platform/gates/baseline.py:*)",
-      "Bash(python3 platform/gates/intake.py:*)",
-      "Bash(python3 platform/gates/ticket_guard.py:*)",
-      "Bash(python3 platform/gates/summarise.py:*)",
+      "Bash(python3 platform/stage1_spec/checks.py:*)",
+      "Bash(python3 platform/core/baseline.py:*)",
+      "Bash(python3 platform/stage1_spec/intake.py:*)",
+      "Bash(python3 platform/stage1_spec/ticket_guard.py:*)",
+      "Bash(python3 platform/core/summarise.py:*)",
       "Bash(python3 -m unittest:*)",
       "Bash(git status:*)",
       "Bash(git diff:*)",

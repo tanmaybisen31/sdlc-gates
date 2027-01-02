@@ -15,7 +15,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-GUARD = ROOT / "platform" / "gates" / "ticket_guard.py"
+GUARD = ROOT / "platform" / "stage1_spec" / "ticket_guard.py"
 FIX = ROOT / "tests" / "fixtures"
 
 spec = importlib.util.spec_from_file_location("ticket_guard", GUARD)

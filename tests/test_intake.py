@@ -16,7 +16,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-INTAKE_PY = ROOT / "platform" / "gates" / "intake.py"
+INTAKE_PY = ROOT / "platform" / "stage1_spec" / "intake.py"
 SAMPLE = ROOT / "tests" / "fixtures" / "intake-sample" / "DEMO-142"
 
 spec = importlib.util.spec_from_file_location("intake", INTAKE_PY)

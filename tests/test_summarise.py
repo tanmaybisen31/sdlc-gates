@@ -13,10 +13,11 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-GATES = ROOT / "platform" / "gates"
+CORE = ROOT / "platform" / "core"
+STAGE1 = ROOT / "platform" / "stage1_spec"
 FIX = ROOT / "tests" / "fixtures"
 
-spec = importlib.util.spec_from_file_location("summarise", GATES / "summarise.py")
+spec = importlib.util.spec_from_file_location("summarise", CORE / "summarise.py")
 summarise = importlib.util.module_from_spec(spec)
 sys.modules["summarise"] = summarise
 spec.loader.exec_module(summarise)
@@ -24,7 +25,7 @@ spec.loader.exec_module(summarise)
 
 def report_for(fixture, baseline=True):
     out = Path(tempfile.mkdtemp()) / "r.json"
-    cmd = [sys.executable, "-I", str(GATES / "check_spec.py"),
+    cmd = [sys.executable, "-I", str(STAGE1 / "checks.py"),
            "--spec", str(fixture), "--json", str(out), "--quiet"]
     if baseline:
         cmd += ["--baseline", str(FIX / "baseline" / "demo-applications-spec.md")]
@@ -90,13 +91,13 @@ class Cli(unittest.TestCase):
     def test_writes_markdown_to_stdout(self):
         out = Path(tempfile.mkdtemp()) / "r.json"
         Path(out).write_text(json.dumps(report_for(FIX / "pass" / "demo-applications-spec.md")))
-        p = subprocess.run([sys.executable, "-I", str(GATES / "summarise.py"), str(out)],
+        p = subprocess.run([sys.executable, "-I", str(CORE / "summarise.py"), str(out)],
                            capture_output=True, text=True)
         self.assertEqual(p.returncode, 0)
         self.assertIn("## Specification gate", p.stdout)
 
     def test_missing_report_exits_2(self):
-        p = subprocess.run([sys.executable, "-I", str(GATES / "summarise.py"),
+        p = subprocess.run([sys.executable, "-I", str(CORE / "summarise.py"),
                             "/nope/missing.json"], capture_output=True, text=True)
         self.assertEqual(p.returncode, 2)
 

@@ -1,6 +1,6 @@
 """The fixtures are the checker's specification.
 
-check_spec.py gets written against these, so their properties have to hold or
+The Stage 1 checks get written against these, so their properties have to hold or
 the checker's own tests prove nothing. In particular: each failing fixture must
 differ from the passing one by exactly ONE line. If it differs by two, a test
 that says "check 5 fired" cannot tell you which line caused it.
