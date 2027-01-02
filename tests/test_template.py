@@ -1,6 +1,6 @@
 """The spec template is a contract the checker parses.
 
-If its shape changes, check_spec.py breaks. These tests pin the shape, so a
+If its shape changes, the Stage 1 checks break. These tests pin the shape, so a
 well-meant edit to the template fails here rather than silently in the gate.
 
 Stdlib unittest, not pytest: the checker must run on a BA's laptop with
@@ -11,7 +11,7 @@ import re
 import unittest
 from pathlib import Path
 
-TEMPLATE = Path(__file__).resolve().parents[1] / "platform" / "templates" / "spec-template.md"
+TEMPLATE = Path(__file__).resolve().parents[1] / "platform" / "stage1_spec" / "template.md"
 
 REQUIRED_FRONTMATTER = ["spec", "version", "status", "owner", "tickets"]
 

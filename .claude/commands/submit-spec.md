@@ -1,7 +1,7 @@
 ---
 description: Run the checks and open a pull request for the spec
 argument-hint: <project> <feature>
-allowed-tools: Bash(python3 platform/gates/*), Bash(git *), Bash(gh *), Read
+allowed-tools: Bash(python3 platform/core/*), Bash(python3 platform/stage1_spec/*), Bash(git *), Bash(gh *), Read
 ---
 
 Submit a specification for approval. Only run this when the BA says they are
@@ -12,8 +12,8 @@ Arguments: `$ARGUMENTS` — `<project> <feature>`.
 ## 1. Run the checks once more, and stop if any fail
 
 ```
-python3 platform/gates/baseline.py --spec <spec path>
-python3 platform/gates/check_spec.py --spec <spec path> \
+python3 platform/core/baseline.py --spec <spec path>
+python3 platform/stage1_spec/checks.py --spec <spec path> \
   --baseline <the path baseline.py printed, if any> \
   --ticket-dir sdlc-demo-projects/<project>/requirements/<ticket>
 ```

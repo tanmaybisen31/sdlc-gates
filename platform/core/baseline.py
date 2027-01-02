@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Find the last approved version of a spec, from the git tag that marks it.
 
-check_spec.py is deliberately pure: it takes two file paths and compares them.
+The checks are deliberately pure: they take file paths and compare them.
 Every bit of git knowledge lives here, so the checker stays trivially testable
 and runs unchanged wherever it is called from.
 
@@ -34,8 +34,24 @@ import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 
-TAG_TEMPLATE = "{spec}-spec-v{version}"
-TAG_RE = re.compile(r"^(?P<spec>.+)-spec-v(?P<major>\d+)\.(?P<minor>\d+)$")
+# The artefact kind is a parameter, not a constant. Stage 1 approves a "spec"
+# and tags payments-spec-v1.0; Stage 2 approves a "design" and tags
+# payments-design-v1.0. Finding the newest approved tag is the same job either
+# way, so the kind is passed in rather than baked in.
+DEFAULT_KIND = "spec"
+
+
+def tag_template(kind: str = DEFAULT_KIND) -> str:
+    return "{name}-" + kind + "-v{version}"
+
+
+def tag_re(kind: str = DEFAULT_KIND) -> re.Pattern:
+    return re.compile(
+        r"^(?P<spec>.+)-" + re.escape(kind) + r"-v(?P<major>\d+)\.(?P<minor>\d+)$")
+
+
+TAG_TEMPLATE = tag_template()
+TAG_RE = tag_re()
 
 
 class GitProblem(Exception):
@@ -91,11 +107,13 @@ def spec_name_of(spec: Path) -> str:
         "know which tags belong to it")
 
 
-def tags_for(repo: Path, spec_name: str) -> list[tuple[tuple[int, int], str]]:
-    out = git(repo, "tag", "--list", f"{spec_name}-spec-v*")
+def tags_for(repo: Path, spec_name: str,
+             kind: str = DEFAULT_KIND) -> list[tuple[tuple[int, int], str]]:
+    out = git(repo, "tag", "--list", f"{spec_name}-{kind}-v*")
     found = []
+    rx = tag_re(kind)
     for tag in out.split():
-        m = TAG_RE.match(tag)
+        m = rx.match(tag)
         if m and m.group("spec") == spec_name:
             found.append(((int(m.group("major")), int(m.group("minor"))), tag))
     return sorted(found)

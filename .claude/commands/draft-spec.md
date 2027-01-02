@@ -1,7 +1,7 @@
 ---
 description: Draft a new specification from a ticket folder
 argument-hint: <project> <ticket> <feature> [anything else you want me to know]
-allowed-tools: Bash(python3 platform/gates/*), Read, Write, Edit, Glob, Grep
+allowed-tools: Bash(python3 platform/core/*), Bash(python3 platform/stage1_spec/*), Read, Write, Edit, Glob, Grep
 ---
 
 Draft the first version of a specification for a feature that does not have one.
@@ -16,7 +16,7 @@ no free text, the folder alone is the input.
 ## 1. Check the command is allowed
 
 ```
-python3 platform/gates/ticket_guard.py \
+python3 platform/stage1_spec/ticket_guard.py \
   --project sdlc-demo-projects/<project> --ticket <ticket> \
   --feature <feature> --command draft
 ```
@@ -28,7 +28,7 @@ they want.
 ## 2. Read everything the business sent
 
 ```
-python3 platform/gates/intake.py \
+python3 platform/stage1_spec/intake.py \
   sdlc-demo-projects/<project>/requirements/<ticket> \
   --feature <feature> --kind new
 ```
@@ -42,7 +42,7 @@ directly — a photographed whiteboard often carries the thing nobody wrote down
 
 ## 3. Draft it
 
-Copy `platform/templates/spec-template.md` to
+Copy `platform/stage1_spec/template.md` to
 `sdlc-demo-projects/<project>/specs/<project-short>-<feature>-spec.md` and fill
 it in. Set `version: 0.1`, `status: draft`, `owner:` to the BA, and `tickets:`
 to `[<ticket>]`.

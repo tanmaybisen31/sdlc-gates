@@ -91,7 +91,7 @@ runs:
           ref="$(basename "$GITHUB_ACTION_PATH")"
         fi
         echo "resolved action ref: '${ref:-<none: running from a local path>}'"
-        python "$GITHUB_ACTION_PATH/platform/gates/check_pin.py" \
+        python "$GITHUB_ACTION_PATH/platform/core/check_pin.py" \
           --pin-file "${{ inputs.pin-file }}" \
           --actual "$ref" \
           --github-output >> "$GITHUB_OUTPUT"
@@ -150,7 +150,7 @@ runs:
       shell: bash
       run: |
         set -uo pipefail
-        out="$(python "$GITHUB_ACTION_PATH/platform/gates/baseline.py" \
+        out="$(python "$GITHUB_ACTION_PATH/platform/core/baseline.py" \
                  --spec "${{ inputs.spec }}" --json 2>&1)" || {
           echo "::error title=Cannot resolve the approved baseline::$out"
           echo "$out"
@@ -170,14 +170,14 @@ runs:
       run: |
         set -uo pipefail
         args=(--spec "${{ inputs.spec }}"
-              --rules "$GITHUB_ACTION_PATH/platform/gates/rules.yaml"
+              --rules "$GITHUB_ACTION_PATH/platform/stage1_spec/rules.yaml"
               --json "${{ inputs.report-path }}"
               --severity-mode "${{ steps.mode.outputs.value }}")
         [ -n "${{ steps.baseline.outputs.path }}" ] && \
           args+=(--baseline "${{ steps.baseline.outputs.path }}")
         [ -n "${{ steps.ticket.outputs.dir }}" ] && args+=(--ticket-dir "${{ steps.ticket.outputs.dir }}")
 
-        python "$GITHUB_ACTION_PATH/platform/gates/check_spec.py" "${args[@]}"
+        python "$GITHUB_ACTION_PATH/platform/stage1_spec/checks.py" "${args[@]}"
         status=$?
 
         python - "${{ inputs.report-path }}" >> "$GITHUB_OUTPUT" <<'PY'
@@ -188,7 +188,7 @@ runs:
         print(f"majors={d['counts']['majors']}")
         PY
 
-        python "$GITHUB_ACTION_PATH/platform/gates/summarise.py" \
+        python "$GITHUB_ACTION_PATH/platform/core/summarise.py" \
           "${{ inputs.report-path }}" >> "$GITHUB_STEP_SUMMARY"
 
         exit $status

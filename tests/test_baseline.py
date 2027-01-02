@@ -16,7 +16,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-BASELINE_PY = ROOT / "platform" / "gates" / "baseline.py"
+BASELINE_PY = ROOT / "platform" / "core" / "baseline.py"
 FIX = ROOT / "tests" / "fixtures"
 
 spec = importlib.util.spec_from_file_location("baseline", BASELINE_PY)
@@ -90,7 +90,7 @@ class Resolving(Base):
     def test_it_feeds_the_checker_and_the_spec_passes(self):
         res = baseline.resolve(self.spec)
         proc = subprocess.run(
-            [sys.executable, "-I", str(ROOT / "platform" / "gates" / "check_spec.py"),
+            [sys.executable, "-I", str(ROOT / "platform" / "stage1_spec" / "checks.py"),
              "--spec", str(self.spec), "--baseline", str(res.path), "--quiet"],
             capture_output=True, text=True)
         self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)

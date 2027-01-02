@@ -1,7 +1,7 @@
 ---
 description: Raise the version of an approved specification for a new ticket
 argument-hint: <project> <ticket> <feature> [anything else you want me to know]
-allowed-tools: Bash(python3 platform/gates/*), Read, Write, Edit, Glob, Grep
+allowed-tools: Bash(python3 platform/core/*), Bash(python3 platform/stage1_spec/*), Read, Write, Edit, Glob, Grep
 ---
 
 Change a specification that has already been approved.
@@ -12,7 +12,7 @@ free text, same as `/draft-spec`.
 ## 1. Check the command is allowed
 
 ```
-python3 platform/gates/ticket_guard.py \
+python3 platform/stage1_spec/ticket_guard.py \
   --project sdlc-demo-projects/<project> --ticket <ticket> \
   --feature <feature> --command update
 ```
@@ -25,7 +25,7 @@ message and stop.
 ## 2. Read only the new material
 
 ```
-python3 platform/gates/intake.py \
+python3 platform/stage1_spec/intake.py \
   sdlc-demo-projects/<project>/requirements/<ticket> \
   --feature <feature> --kind change
 ```

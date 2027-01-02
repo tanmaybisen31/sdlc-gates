@@ -22,10 +22,21 @@ version always gives the same verdict. AI never approves anything.
 
 ## Where things are
 
-- Checks, templates and commands: `platform/`
-- Who may run and approve what: `access/demo-roles.yaml`
-- The team's projects: `sdlc-demo-projects/`
+`platform/` is split by what a thing IS, not by what it does:
+
+- `platform/core/` — **mechanism**, shared by every stage. How a document is
+  read, how a check is registered, how a verdict is reported, how the last
+  approved version is found. No stage owns it.
+- `platform/stage1_spec/` — **policy** for Stage 1. What makes a
+  specification good, plus the BA's own tools (intake, ticket guard).
+  Stage 2 will add `platform/stage2_design/` beside it.
+- `access/demo-roles.yaml` — who may run and approve what
+- `sdlc-demo-projects/` — the team's projects
+
+The rule that keeps this honest: **a new stage adds a folder and never edits
+`core/`.** If a stage needs to change something in `core/`, that is the signal
+we put policy in the mechanism by mistake.
 
 Run a check by hand:
 
-    python3 platform/gates/check_spec.py --spec <path to spec.md>
+    python3 platform/stage1_spec/checks.py --spec <path to spec.md>

@@ -14,7 +14,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-CHECK_PIN = ROOT / "platform" / "gates" / "check_pin.py"
+CHECK_PIN = ROOT / "platform" / "core" / "check_pin.py"
 
 spec = importlib.util.spec_from_file_location("check_pin", CHECK_PIN)
 check_pin = importlib.util.module_from_spec(spec)

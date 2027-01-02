@@ -13,7 +13,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-CHECKER = ROOT / "platform" / "gates" / "check_spec.py"
+CHECKER = ROOT / "platform" / "stage1_spec" / "checks.py"
 FIX = ROOT / "tests" / "fixtures"
 PASS = FIX / "pass" / "demo-applications-spec.md"
 BASELINE = FIX / "baseline" / "demo-applications-spec.md"
@@ -284,7 +284,7 @@ class TicketFolderUntouched(unittest.TestCase):
         shutil.copytree(FIX / "intake-sample" / "DEMO-142", self.ticket)
         (self.ticket / "roster-numbers.xlsx").unlink()   # intake refuses it
         subprocess.run([sys.executable, "-I",
-                        str(ROOT / "platform" / "gates" / "intake.py"),
+                        str(ROOT / "platform" / "stage1_spec" / "intake.py"),
                         str(self.ticket), "--feature", "applications",
                         "--kind", "change"], capture_output=True, check=True)
         self.addCleanup(shutil.rmtree, self.tmp, ignore_errors=True)

@@ -18,6 +18,33 @@ Every stage works the same way:
 The gate is a script, never a model, so the same input and the same rule
 version always give the same verdict. AI never approves anything.
 
+## How the repository is laid out
+
+`platform/` separates mechanism from policy, so a new stage is a new folder
+rather than an edit to working code:
+
+```
+platform/
+  core/          shared by every stage - nobody's own
+    document.py    reading a spec: frontmatter, sections, requirements
+    registry.py    the @check decorator and the runner
+    report.py      the verdict and its JSON format
+    baseline.py    the last approved version, from its git tag
+    check_pin.py   the pinned version is the version that ran
+    summarise.py   a report turned into markdown for the pull request
+  stage1_spec/   Stage 1 policy - the BA's stage
+    checks.py      the nine checks
+    rules.yaml     patterns, enums, vague words, severity
+    template.md    the spec template
+    intake.py      a mixed-format ticket folder turned into text
+    ticket_guard.py
+```
+
+Adding a check is a new function with a `@check` decorator; the runner never
+changes. Adding a stage is `platform/stage2_design/` beside `stage1_spec/`.
+**If a new stage has to edit `core/`, that means policy leaked into the
+mechanism.**
+
 ## Use it in a repository
 
 ```yaml
@@ -71,7 +98,7 @@ criterion" and proves nothing, and a spec drafted from emails collects real
 phone numbers by accident — which, once committed, are in the history for
 good.
 
-Everything tunable is in [`platform/gates/rules.yaml`](platform/gates/rules.yaml):
+Everything tunable is in [`platform/stage1_spec/rules.yaml`](platform/stage1_spec/rules.yaml):
 severities, the vague-word list, section names, the data categories and the
 patterns check 6 looks for. The patterns shipped here are generic
 placeholders; replacing them with an organisation's real formats is a config
@@ -80,8 +107,8 @@ edit, not a code change.
 ## On a laptop
 
 ```bash
-python3 platform/gates/intake.py <ticket folder> --feature <name> --kind new
-python3 platform/gates/check_spec.py --spec <spec> --baseline "$(python3 platform/gates/baseline.py --spec <spec>)"
+python3 platform/stage1_spec/intake.py <ticket folder> --feature <name> --kind new
+python3 platform/stage1_spec/checks.py --spec <spec> --baseline "$(python3 platform/core/baseline.py --spec <spec>)"
 ```
 
 Open Claude Code at this folder and the same checks run after every edit to a
